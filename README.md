@@ -34,9 +34,8 @@ exports everything to JSON, CSV, and a dark "red-team" HTML report.
 
 ## Installation
 
-```bash
-git clone <your-repo-url> subreconx
-cd subreconx
+git clone https://github.com/Muhammad-a11-crypto/SubReconX.git
+cd SubReconX
 pip install -r requirements.txt
 chmod +x subreconx
 ```
