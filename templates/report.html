@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SubReconX Report :: {{ domain }}</title>
+<style>
+  :root {
+    --bg: #05070a;
+    --panel: #0b0f14;
+    --border: #1f2a1f;
+    --green: #39ff6a;
+    --red: #ff3b3b;
+    --amber: #ffb020;
+    --dim: #6b7a6b;
+    --text: #d7e6d7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: radial-gradient(circle at 50% -10%, #0d1a10 0%, #05070a 60%);
+    color: var(--text);
+    font-family: "Fira Code", "JetBrains Mono", Consolas, monospace;
+    margin: 0;
+    padding: 0 0 60px;
+  }
+  .scanlines {
+    position: fixed; inset: 0; pointer-events: none; z-index: 999;
+    background: repeating-linear-gradient(
+      to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px,
+      rgba(0,255,80,0.02) 3px, rgba(0,0,0,0) 4px
+    );
+  }
+  header {
+    padding: 40px 5% 20px;
+    border-bottom: 1px solid var(--border);
+    text-align: center;
+  }
+  .skull { font-size: 42px; color: var(--red); text-shadow: 0 0 18px rgba(255,59,59,.6); }
+  h1 {
+    color: var(--green);
+    text-shadow: 0 0 12px rgba(57,255,106,.5);
+    letter-spacing: 3px;
+    margin: 6px 0 4px;
+    font-size: 30px;
+  }
+  .sub { color: var(--dim); font-size: 13px; letter-spacing: 2px; }
+  .target {
+    color: var(--amber); font-size: 20px; margin-top: 10px;
+    border: 1px dashed var(--amber); display: inline-block;
+    padding: 6px 18px; border-radius: 4px;
+  }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr));
+    gap: 16px; padding: 30px 5%;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 6px; padding: 18px; text-align: center;
+    box-shadow: 0 0 0 rgba(0,0,0,0); transition: box-shadow .2s;
+  }
+  .card:hover { box-shadow: 0 0 20px rgba(57,255,106,.15); }
+  .card .num { font-size: 30px; color: var(--green); font-weight: bold; }
+  .card.alert .num { color: var(--red); }
+  .card .lbl { color: var(--dim); font-size: 11px; letter-spacing: 2px; text-transform: uppercase; margin-top: 4px; }
+
+  section { padding: 10px 5% 30px; }
+  h2 {
+    color: var(--green); border-bottom: 1px solid var(--border);
+    padding-bottom: 8px; font-size: 16px; letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+  h2::before { content: ">> "; color: var(--red); }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+  th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; word-break: break-all; }
+  th { background: #0e1512; color: var(--green); text-transform: uppercase; font-size: 11px; letter-spacing: 1px; }
+  tr:hover { background: rgba(57,255,106,0.05); }
+  .status-2 { color: var(--green); font-weight: bold; }
+  .status-3 { color: var(--amber); font-weight: bold; }
+  .status-4, .status-5 { color: var(--red); font-weight: bold; }
+  .tag {
+    display: inline-block; background: #101a13; border: 1px solid var(--border);
+    color: var(--amber); padding: 1px 8px; border-radius: 10px; font-size: 11px; margin: 1px;
+  }
+  .tag.risk { color: var(--red); border-color: var(--red); }
+  .empty { color: var(--dim); font-style: italic; padding: 14px 0; }
+  footer {
+    text-align: center; color: var(--dim); font-size: 12px;
+    padding: 30px 5%; border-top: 1px solid var(--border); margin-top: 20px;
+  }
+  .glitch { color: var(--red); }
+</style>
+</head>
+<body>
+<div class="scanlines"></div>
+
+<header>
+  <div class="skull">&#9760;</div>
+  <h1>SUBRECONX // ATTACK SURFACE REPORT</h1>
+  <div class="sub">GENERATED {{ scan_date }} &nbsp;|&nbsp; RECON DURATION: {{ elapsed_seconds }}s</div>
+  <div class="target">TARGET: {{ domain }}</div>
+</header>
+
+<div class="grid">
+  <div class="card"><div class="num">{{ total_subdomains }}</div><div class="lbl">Subdomains</div></div>
+  <div class="card"><div class="num">{{ live_hosts|length }}</div><div class="lbl">Live Hosts</div></div>
+  <div class="card"><div class="num">{{ waf_count }}</div><div class="lbl">WAF Protected</div></div>
+  <div class="card"><div class="num">{{ cdn_count }}</div><div class="lbl">CDN Detected</div></div>
+  <div class="card {% if takeover_count > 0 %}alert{% endif %}"><div class="num">{{ takeover_count }}</div><div class="lbl">Takeover Risks</div></div>
+  <div class="card {% if wildcard_status == 'Detected' %}alert{% endif %}"><div class="num">{{ wildcard_status }}</div><div class="lbl">Wildcard DNS</div></div>
+</div>
+
+<section>
+  <h2>Discovered Subdomains</h2>
+  {% if subdomains %}
+  <table>
+    <tr><th>#</th><th>Subdomain</th><th>Resolved IP(s)</th></tr>
+    {% for s in subdomains %}
+    <tr>
+      <td>{{ loop.index }}</td>
+      <td>{{ s }}</td>
+      <td>{{ (resolved_ips.get(s) or [])|join(', ') or '—' }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<div class="empty">No subdomains discovered.</div>{% endif %}
+</section>
+
+<section>
+  <h2>Live Hosts &amp; Fingerprint</h2>
+  {% if live_hosts %}
+  <table>
+    <tr><th>Host</th><th>Status</th><th>Server</th><th>Title</th><th>WAF</th><th>CDN</th><th>Technologies</th><th>Takeover</th></tr>
+    {% for h in live_hosts %}
+    <tr>
+      <td><a style="color:var(--green)" href="{{ h.url }}" target="_blank">{{ h.host }}</a></td>
+      <td class="status-{{ (h.status_code|string)[0] }}">{{ h.status_code }}</td>
+      <td>{{ h.server }}</td>
+      <td>{{ h.title }}</td>
+      <td>{% for w in h.waf %}<span class="tag risk">{{ w }}</span>{% endfor %}</td>
+      <td>{% for c in h.cdn %}<span class="tag">{{ c }}</span>{% endfor %}</td>
+      <td>{% for t in h.technologies %}<span class="tag">{{ t }}</span>{% endfor %}</td>
+      <td>{% if h.takeover_risk %}<span class="tag risk glitch">{{ h.takeover_risk }}</span>{% else %}—{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<div class="empty">No live hosts found.</div>{% endif %}
+</section>
+
+<section>
+  <h2>Directory / Path Brute-Force</h2>
+  {% if dir_results %}
+    {% for base, paths in dir_results.items() %}
+      <h3 style="color:var(--amber);font-size:13px;">{{ base }}</h3>
+      {% if paths %}
+      <table>
+        <tr><th>Status</th><th>Path</th><th>Size (bytes)</th></tr>
+        {% for p in paths %}
+        <tr>
+          <td class="status-{{ (p.status|string)[0] }}">{{ p.status }}</td>
+          <td>{{ p.path }}</td>
+          <td>{{ p.size }}</td>
+        </tr>
+        {% endfor %}
+      </table>
+      {% else %}<div class="empty">No interesting paths found.</div>{% endif %}
+    {% endfor %}
+  {% else %}<div class="empty">Directory brute-force was not run for this scan.</div>{% endif %}
+</section>
+
+<footer>
+  SubReconX Recon Framework &mdash; Automated OSINT + Attack Surface Report<br>
+  For authorized security testing only.
+</footer>
+</body>
+</html>
